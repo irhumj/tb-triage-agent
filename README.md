@@ -17,14 +17,13 @@ against the passages that were actually retrieved.
 - Optional: a free [Groq](https://console.groq.com) API key for the LLM explanations.
   Without one, the app still screens X-rays and shows the WHO passages.
 
-### 2. Get the code and the model
+### 2. Get the code (the trained model is included)
 ```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/tb-triage-agent.git
+git clone https://github.com/irhumj/tb-triage-agent.git
 cd tb-triage-agent
 ```
-The trained model (`best_model.pt`, 28 MB) is not stored in Git. Download it from the
-[Releases page](https://github.com/YOUR_GITHUB_USERNAME/tb-triage-agent/releases/latest)
-and put it in the `results/` folder, so the path is `results/best_model.pt`.
+Or download the ZIP from the green **Code** button on GitHub and unzip it.
+The trained model is already in `results/best_model.pt` (28 MB); nothing else needs to be downloaded.
 
 ### 3. Install
 Windows (PowerShell):
