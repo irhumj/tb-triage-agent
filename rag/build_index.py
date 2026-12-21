@@ -1,8 +1,8 @@
 """
-rag/build_index.py - turn the WHO screening guideline PDF into searchable passages.
+rag/build_index.py - turn the WHO TB guideline PDFs in rag/ into searchable passages.
 
 Steps:
-  1. Read every page of the PDF (PyMuPDF).
+  1. Read every page of every PDF in rag/ (PyMuPDF) and note which WHO module it is.
   2. Label each passage with its section, using the PDF's own table of contents
      (a page can hold the end of one section and the start of the next).
   3. Drop pages that are not guidance (contents, acknowledgements, abbreviations, references).
@@ -25,15 +25,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "chunks.json")
 CHUNK_WORDS, OVERLAP_WORDS = 220, 40
 SKIP_SECTIONS = ("contents", "acknowledgements", "abbreviations", "references")
-SOURCE = ("WHO consolidated guidelines on tuberculosis. Module 2: Screening - "
-          "systematic screening for tuberculosis disease (2021)")
+MODULE_TITLES = {1: "Prevention", 2: "Screening", 3: "Diagnosis", 4: "Treatment", 5: "Children and adolescents",
+                 6: "TB and comorbidities"}
 
 
-def find_pdf():
-    pdfs = glob.glob(os.path.join(HERE, "*.pdf"))
+def find_pdfs():
+    pdfs = sorted(glob.glob(os.path.join(HERE, "*.pdf")))
     if not pdfs:
-        raise FileNotFoundError("Put the WHO Module 2 PDF in the rag/ folder first.")
-    return pdfs[0]
+        raise FileNotFoundError("Put the WHO guideline PDFs in the rag/ folder first.")
+    return pdfs
+
+
+def module_of(path, doc):
+    """Which WHO TB module is this PDF? Look in the file name, then on the first pages."""
+    text = os.path.basename(path) + " " + " ".join(doc[i].get_text() for i in range(min(3, doc.page_count)))
+    m = re.search(r"module\s*(\d)", text, flags=re.I)
+    return int(m.group(1)) if m else None
 
 
 def clean_page(text):
@@ -74,15 +81,17 @@ def chunk(words, size=CHUNK_WORDS, overlap=OVERLAP_WORDS):
         yield " ".join(words[start:start + size])
 
 
-def main():
-    path = find_pdf()
+def index_pdf(path, chunks):
     doc = fitz.open(path)
-    toc = doc.get_toc()                                       # [level, title, page]
+    module = module_of(path, doc)
+    short = f"WHO Module {module}" if module else "WHO guideline"
+    source = (f"WHO consolidated guidelines on tuberculosis. Module {module}: {MODULE_TITLES.get(module, '')}"
+              if module else os.path.splitext(os.path.basename(path))[0])
     starts = {}
-    for _, title, page in toc:
+    for _, title, page in doc.get_toc():                      # [level, title, page]
         starts.setdefault(page, []).append(title.strip())
 
-    chunks, section = [], "Front matter"
+    before, section = len(chunks), ("Front matter" if starts else source)   # no contents list: use the title
     for page_no in range(1, doc.page_count + 1):
         text = clean_page(doc[page_no - 1].get_text())
         for heading, piece in split_by_headings(text, starts.get(page_no, [])):
@@ -94,12 +103,18 @@ def main():
             if len(words) < 30:                               # headings alone or near-blank text
                 continue
             for t in chunk(words):
-                chunks.append({"id": len(chunks), "section": section, "pdf_page": page_no, "text": t})
+                chunks.append({"id": len(chunks), "source": source, "source_short": short, "module": module,
+                               "section": section, "pdf_page": page_no, "text": t})
+    print(f"  {os.path.basename(path)}: {short}, {doc.page_count} pages -> {len(chunks) - before} passages")
 
+
+def main():
+    chunks = []
+    for path in find_pdfs():
+        index_pdf(path, chunks)
     with open(OUT, "w", encoding="utf-8") as f:
-        json.dump({"source": SOURCE, "file": os.path.basename(path), "chunks": chunks}, f,
-                  ensure_ascii=False, indent=1)
-    print(f"Read {doc.page_count} pages -> {len(chunks)} passages saved to {OUT}")
+        json.dump({"chunks": chunks}, f, ensure_ascii=False, indent=1)
+    print(f"Saved {len(chunks)} passages to {OUT}")
 
 
 if __name__ == "__main__":

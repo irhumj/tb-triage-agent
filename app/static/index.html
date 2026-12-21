@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TB chest X-ray triage - research prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #b3261e;        /* clinic red: brand, primary actions, "TB likely" */
+    --red-dark: #8c1d17;
+    --red-tint: #fbeceb;
+    --ink: #221b1b;        /* text */
+    --muted: #6b6262;
+    --line: #e6dddd;
+    --white: #ffffff;
+    --paper: #fafafa;      /* page background, neutral (not cream) */
+    --green: #2e7d4f;      /* checked, grounded, "TB unlikely" */
+    --green-tint: #e8f4ec;
+    --amber: #a35d00;      /* "refer" */
+    --amber-tint: #fdf1e1;
+    --radius-big: 14px;
+    --radius-small: 8px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 16px/1.55 "Atkinson Hyperlegible", system-ui, "Segoe UI", sans-serif; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---------- top band ---------- */
+  .band { background: var(--red); color: var(--white); }
+  .band .inner { max-width: 1140px; margin: 0 auto; padding: 18px 24px; display: flex;
+                 align-items: center; gap: 14px; flex-wrap: wrap; }
+  .mark { width: 34px; height: 34px; flex: none; }
+  .band h1 { font-size: 21px; margin: 0; font-weight: 700; letter-spacing: .1px; }
+  .band p { margin: 0; opacity: .9; font-size: 14.5px; }
+  .proto { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px;
+           background: rgba(255,255,255,.14); padding: 5px 12px; border-radius: 999px; }
+  .proto i { width: 8px; height: 8px; border-radius: 50%; background: #7fd39d; }
+
+  main { max-width: 1140px; margin: 0 auto; padding: 24px 24px 56px; }
+  .layout { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-big); padding: 22px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+
+  /* ---------- attachment ---------- */
+  .drop { border: 2px dashed #d9c9c8; border-radius: var(--radius-big); background: var(--white);
+          padding: 22px 16px; text-align: center; transition: background .15s, border-color .15s; }
+  .drop.over { border-color: var(--red); background: var(--red-tint); }
+  .drop > svg { width: 40px; height: 40px; color: var(--red); }
+  .drop .lead { font-weight: 700; margin: 6px 0 2px; }
+  .drop .small { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
+  .attach { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+         padding: 10px 14px; border-radius: var(--radius-small); border: 2px solid var(--red);
+         cursor: pointer; font-weight: 700; font-size: 15px; }
+  .btn svg { width: 19px; height: 19px; }
+  .btn-solid { background: var(--red); color: var(--white); }
+  .btn-solid:hover { background: var(--red-dark); border-color: var(--red-dark); }
+  .btn-line { background: var(--white); color: var(--red); }
+  .btn-line:hover { background: var(--red-tint); }
+
+  .file { display: none; align-items: center; gap: 12px; border: 1px solid var(--line);
+          border-radius: var(--radius-small); padding: 10px; margin-top: 12px; }
+  .file.on { display: flex; }
+  .file img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: #000; }
+  .file .name { font-weight: 700; word-break: break-all; font-size: 14.5px; }
+  .file .size { color: var(--muted); font-size: 13px; }
+  .file button { margin-left: auto; background: none; border: 0; color: var(--red); cursor: pointer;
+                 font-weight: 700; padding: 6px 8px; }
+
+  .samples { margin-top: 16px; font-size: 14px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 12px;
+          cursor: pointer; font-size: 14px; color: var(--ink); }
+  .chip:hover { border-color: var(--red); color: var(--red); }
+
+  label.q { display: block; font-weight: 700; margin: 22px 0 6px; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--line);
+             border-radius: var(--radius-small); padding: 10px 12px; background: var(--white); }
+  textarea:focus { border-color: var(--red); }
+  .run { width: 100%; margin-top: 18px; min-height: 52px; font-size: 16.5px; }
+  .run:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ---------- results ---------- */
+  .empty { text-align: center; color: var(--muted); padding: 56px 16px; }
+  .empty svg { width: 54px; height: 54px; color: #d9c9c8; }
+  .warn { border: 1px solid #efc2bf; border-left: 5px solid var(--red); background: var(--white);
+          border-radius: var(--radius-small); padding: 12px 14px; font-size: 14.5px; margin-bottom: 18px; }
+
+  .verdict { border-radius: var(--radius-big); padding: 20px 22px 18px; }
+  .v-tb { background: var(--red-tint); }      .v-tb .word { color: var(--red); }
+  .v-refer { background: var(--amber-tint); } .v-refer .word { color: var(--amber); }
+  .v-clear { background: var(--green-tint); } .v-clear .word { color: var(--green); }
+  .verdict .by { font-size: 13.5px; color: var(--muted); margin: 0; }
+  .verdict .word { font-size: 40px; line-height: 1.1; font-weight: 700; margin: 4px 0 6px; }
+  .verdict .next { margin: 0; font-size: 16px; }
+
+  /* the three-zone scale: equal thirds, each labelled with its real threshold */
+  .scale { margin: 22px 0 4px; }
+  .zones { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; height: 14px; }
+  .zones span:nth-child(1) { background: #a9d8b9; border-radius: 7px 0 0 7px; }
+  .zones span:nth-child(2) { background: #f1cf9b; }
+  .zones span:nth-child(3) { background: #e8a7a2; border-radius: 0 7px 7px 0; }
+  .pin { position: absolute; top: -7px; width: 4px; height: 28px; background: var(--ink); border-radius: 2px;
+         transform: translateX(-2px); transition: left .5s ease; }
+  .zone-names { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 13px; margin-top: 8px; }
+  .zone-names div:nth-child(2) { text-align: center; } .zone-names div:nth-child(3) { text-align: right; }
+  .zone-names b { display: block; }
+  .zone-names small { color: var(--muted); }
+  .prob { margin: 14px 0 0; font-size: 15px; }
+  @media (prefers-reduced-motion: reduce) { .pin { transition: none; } }
+
+  .pics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0 6px; }
+  .pics figure { margin: 0; }
+  .pics img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #000; border-radius: var(--radius-small); }
+  .pics figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  .block { margin-top: 22px; }
+  .block h3 { font-size: 16px; margin: 0 0 8px; }
+  .explain { border-left: 4px solid var(--green); background: var(--white); padding: 4px 0 4px 14px; }
+  .explain p { margin: 0 0 10px; }
+  .ok { color: var(--green); font-weight: 700; } .bad { color: var(--red); font-weight: 700; }
+  .status { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  details { border: 1px solid var(--line); border-radius: var(--radius-small); padding: 10px 14px; margin-top: 8px; }
+  summary { cursor: pointer; font-weight: 700; }
+  .passage { border-top: 1px solid var(--line); padding: 10px 0 0; margin-top: 10px; font-size: 14.5px; }
+  .passage .src { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+  .error { background: var(--red-tint); color: var(--red-dark); border-radius: var(--radius-small); padding: 14px; }
+  .spinner { width: 38px; height: 38px; border: 4px solid var(--red-tint); border-top-color: var(--red);
+             border-radius: 50%; margin: 0 auto 14px; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+  footer { color: var(--muted); font-size: 13px; margin-top: 30px; max-width: 75ch; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="inner">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#fff"/>
+      <path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#b3261e"/>
+    </svg>
+    <div>
+      <h1>TB chest X-ray triage</h1>
+      <p>Screen a frontal chest X-ray, or ask a TB question. Answers cite WHO guidelines.</p>
+    </div>
+    <span class="proto"><i></i> Research prototype, not for diagnosis</span>
+  </div>
+</div>
+
+<main>
+  <div class="layout">
+    <!-- ================= left: input ================= -->
+    <section class="panel" aria-labelledby="in-title">
+      <h2 id="in-title">Add an X-ray, ask a TB question, or both</h2>
+      <p class="hint">X-ray: PNG or JPG, front view of the chest, deleted after screening. Questions are answered from WHO TB guidelines.</p>
+
+      <div class="drop" id="drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 16V4m0 0l-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/>
+        </svg>
+        <p class="lead">Drag the X-ray here</p>
+        <p class="small">or paste it with Ctrl + V</p>
+        <div class="attach">
+          <button class="btn btn-solid" id="pick" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2z"/></svg>
+            Choose file
+          </button>
+          <button class="btn btn-line" id="snap" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            Take a photo
+          </button>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="sr">
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" class="sr">
+
+      <div class="file" id="fileCard" aria-live="polite">
+        <img id="thumb" alt="">
+        <div><div class="name" id="fname"></div><div class="size" id="fsize"></div></div>
+        <button type="button" id="remove">Remove</button>
+      </div>
+
+      <div class="samples">No X-ray at hand? Try one from the public research datasets:
+        <div class="chips">
+          <button class="chip" data-sample="tbx11k_tb.png">TB case (TBX11K)</button>
+          <button class="chip" data-sample="tbx11k_healthy.png">Healthy (TBX11K)</button>
+          <button class="chip" data-sample="shenzhen_tb.png">TB case, unseen hospital (Shenzhen)</button>
+        </div>
+      </div>
+
+      <label class="q" for="q">Your TB question</label>
+      <textarea id="q" placeholder="For example: how is TB spread? Who should be screened? What does WHO recommend for people with HIV?"></textarea>
+      <div class="chips" aria-label="Example questions">
+        <button class="chip" data-q="How is TB spread?">How is TB spread?</button>
+        <button class="chip" data-q="Who should be screened for TB?">Who should be screened?</button>
+        <button class="chip" data-q="How is TB treated?">How is TB treated?</button>
+        <button class="chip" data-q="The patient is HIV positive. What does WHO recommend?">TB and HIV</button>
+      </div>
+
+      <button class="btn btn-solid run" id="run" type="button" disabled>Screen this X-ray</button>
+    </section>
+
+    <!-- ================= right: result ================= -->
+    <section class="panel" id="out" aria-live="polite">
+      <div class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M12 3v18M7 7c-2 2-3 5-3 8 0 2 1 3 3 3s3-2 3-4V9M17 7c2 2 3 5 3 8 0 2-1 3-3 3s-3-2-3-4V9"/></svg>
+        <p>Add an X-ray, type a TB question, or both, then select the red button.<br>The answer appears here in about 10 to 30 seconds.</p>
+      </div>
+    </section>
+  </div>
+
+  <footer>Data: TBX11K (Liu et al., CVPR 2020, CC BY 4.0); Shenzhen and Montgomery sets (Jaeger et al., 2014, US National
+    Library of Medicine). Guidance: WHO consolidated guidelines on tuberculosis. The decision comes from a frozen,
+    calibrated DenseNet121; the language model only explains it and cites the retrieved WHO text.</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let chosen = null, previewUrl = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+                        .split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+const kb = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
+
+function choose(file) {
+  if (!file) return;
+  if (!/^image\/(png|jpe?g)$/i.test(file.type) && !/\.(png|jpe?g)$/i.test(file.name)) {
+    return showError("Please add a PNG or JPG image of a chest X-ray.");
+  }
+  chosen = file;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(file);
+  $("thumb").src = previewUrl;
+  $("fname").textContent = file.name;
+  $("fsize").textContent = kb(file.size);
+  $("fileCard").classList.add("on");
+  updateRun();
+}
+function updateRun() {
+  const q = $("q").value.trim();
+  $("run").disabled = !chosen && !q;
+  $("run").textContent = chosen ? "Screen this X-ray" : "Ask the question";
+}
+function clearFile() {
+  chosen = null; $("fileCard").classList.remove("on");
+  $("fileInput").value = ""; $("cameraInput").value = ""; updateRun();
+}
+function showError(msg) { $("out").innerHTML = `<div class="error">${esc(msg)}</div>`; }
+
+$("pick").onclick = () => $("fileInput").click();
+$("snap").onclick = () => $("cameraInput").click();
+$("fileInput").onchange = (e) => choose(e.target.files[0]);
+$("cameraInput").onchange = (e) => choose(e.target.files[0]);
+$("remove").onclick = clearFile;
+
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); choose(e.dataTransfer.files[0]); };
+document.addEventListener("paste", (e) => {
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+  if (item) { const f = item.getAsFile(); choose(new File([f], f.name || "pasted-xray.png", {type: f.type})); }
+});
+
+document.querySelectorAll("[data-sample]").forEach(b => b.onclick = async () => {
+  const blob = await (await fetch(`/samples/${b.dataset.sample}`)).blob();
+  choose(new File([blob], b.dataset.sample, {type: "image/png"}));
+});
+document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { $("q").value = b.dataset.q; $("q").focus(); updateRun(); });
+$("q").addEventListener("input", updateRun);
+
+$("run").onclick = async () => {
+  if (!chosen && !$("q").value.trim()) return;
+  $("run").disabled = true; $("run").textContent = chosen ? "Screening..." : "Searching WHO guidelines...";
+  $("out").innerHTML = `<div class="empty"><div class="spinner"></div>
+    <p>${chosen ? "Screening with the frozen model, then asking the agent to explain it."
+                : "Searching the WHO TB guidelines and writing an answer."}</p></div>`;
+  const form = new FormData();
+  if (chosen) form.append("file", chosen);
+  form.append("question", $("q").value);
+  try {
+    const r = await fetch("/api/triage", {method: "POST", body: form});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "Screening failed. Try again or use another image.");
+    render(data);
+  } catch (err) { showError(err.message); }
+  finally { updateRun(); }
+};
+
+function sharedParts(d) {
+  const passages = (d.passages || []).map(h => `
+    <div class="passage"><div class="src">${esc(h.source_short || "WHO guideline")}, ${esc(h.section)}, page ${esc(h.pdf_page)}</div>
+    ${esc(h.text.slice(0, 480))}${h.text.length > 480 ? "..." : ""}</div>`).join("");
+  let check = "";
+  if (d.citations) check = d.citations.grounded
+      ? `<span class="ok">Checked: every page cited above was in the retrieved guidance.</span>`
+      : `<span class="bad">Warning: cited but not in the retrieved guidance: ${esc(d.citations.unsupported_citations.join("; "))}.</span>`;
+  const how = d.llm_used
+      ? `Answered by ${esc(d.model)}. Tools used: ${(d.trace || []).map(t => esc(t.tool)).join(", then ") || "none"}.`
+      : `No written answer this time${d.llm_error ? " (" + esc(d.llm_error.slice(0, 120)) + ")" : ""}. The WHO passages below are still shown.`;
+  return {passages, check, how};
+}
+
+function renderAnswer(d) {
+  const {passages, check, how} = sharedParts(d);
+  $("out").innerHTML = `
+    <div class="warn"><strong>Not medical advice.</strong> Answers are written only from the WHO TB guidelines
+      listed below. A clinician must make decisions about any individual person.</div>
+    <div class="block" style="margin-top:0">
+      <h3>Answer</h3>
+      ${d.answer ? `<div class="explain">${md(d.answer)}</div><div class="status">${check}</div>`
+                 : `<div class="status">The language model was not available, so there is no written answer.</div>`}
+      <div class="status">${how}</div>
+    </div>
+    <div class="block">
+      <details ${d.answer ? "" : "open"}><summary>WHO guidance used (${(d.passages || []).length} passages)</summary>${passages || "<p>None found.</p>"}</details>
+    </div>`;
+}
+
+// position on the three-zone scale: each zone is a third of the bar, filled in proportion inside it
+function pinLeft(p, lo, hi) {
+  if (p <= lo) return (p / lo) * 33.33;
+  if (p < hi) return 33.33 + ((p - lo) / (hi - lo)) * 33.33;
+  return 66.67 + ((p - hi) / (1 - hi)) * 33.33;
+}
+
+function render(d) {
+  if (!d.screen) return renderAnswer(d);
+  const s = d.screen, p = s.tb_probability;
+  const lo = s.thresholds.tb_unlikely_if_p_at_most, hi = s.thresholds.tb_likely_if_p_at_least;
+  const cls = s.decision === "TB likely" ? "v-tb" : s.decision === "refer" ? "v-refer" : "v-clear";
+  const word = s.decision === "refer" ? "Refer to a reader" : s.decision;
+
+  const passages = (d.passages || []).map(h => `
+    <div class="passage"><div class="src">${esc(h.source_short || "WHO guideline")}, ${esc(h.section)}, page ${esc(h.pdf_page)}</div>
+    ${esc(h.text.slice(0, 480))}${h.text.length > 480 ? "..." : ""}</div>`).join("");
+
+  let check = "";
+  if (d.citations) check = d.citations.grounded
+      ? `<span class="ok">Checked: every page cited above was in the retrieved guidance.</span>`
+      : `<span class="bad">Warning: cited but not in the retrieved guidance: ${esc(d.citations.unsupported_citations.join("; "))}.</span>`;
+  const how = d.llm_used
+      ? `Explained by ${esc(d.model)}. Tools used: ${(d.trace || []).map(t => esc(t.tool)).join(", then ")}.`
+      : `No explanation this time${d.llm_error ? " (" + esc(d.llm_error.slice(0, 120)) + ")" : ""}. The decision and the WHO passages below are still valid.`;
+
+  $("out").innerHTML = `
+    <div class="warn"><strong>Read before use.</strong> ${esc(s.validation_warning)}</div>
+    <div class="verdict ${cls}">
+      <p class="by">Decision from the screening model</p>
+      <div class="word">${esc(word)}</div>
+      <p class="next">${esc(s.next_step)}</p>
+      <div class="scale" role="img" aria-label="TB probability ${(p * 100).toFixed(1)} percent">
+        <div class="zones"><span></span><span></span><span></span>
+          <div class="pin" style="left:${pinLeft(p, lo, hi)}%"></div></div>
+        <div class="zone-names">
+          <div><b>TB unlikely</b><small>up to ${(lo * 100).toFixed(1)}%</small></div>
+          <div><b>Refer</b><small>${(lo * 100).toFixed(1)} to ${(hi * 100).toFixed(1)}%</small></div>
+          <div><b>TB likely</b><small>${(hi * 100).toFixed(1)}% and above</small></div>
+        </div>
+      </div>
+      <p class="prob">Calibrated TB probability: <strong>${(p * 100).toFixed(1)}%</strong></p>
+    </div>
+
+    <div class="pics">
+      <figure><img src="${previewUrl}" alt="The uploaded X-ray"><figcaption>Your X-ray</figcaption></figure>
+      ${d.gradcam_b64 ? `<figure><img src="data:image/png;base64,${d.gradcam_b64}" alt="Heatmap of the regions the model weighted">
+        <figcaption>Where the model looked. Warm colours pushed the score towards TB. This is not a map of lesions.</figcaption></figure>` : ""}
+    </div>
+
+    <div class="block">
+      <h3>Explanation</h3>
+      ${d.answer ? `<div class="explain">${md(d.answer)}</div><div class="status">${check}</div>`
+                 : `<div class="status">The language model was not available, so there is no written explanation.</div>`}
+      <div class="status">${how}</div>
+    </div>
+
+    <div class="block">
+      <details><summary>WHO guidance used (${(d.passages || []).length} passages)</summary>${passages || "<p>None found.</p>"}</details>
+    </div>`;
+}
+updateRun();
+</script>
+</body>
+</html>

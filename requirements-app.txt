@@ -1,0 +1,12 @@
+# Packages for the deployed app only (PyTorch is installed separately in the Dockerfile).
+# opencv-python-headless: the server has no screen, so no GUI libraries are needed.
+opencv-python-headless
+numpy
+pandas
+mcp>=2
+rank-bm25
+google-genai
+openai
+fastapi
+uvicorn
+python-multipart

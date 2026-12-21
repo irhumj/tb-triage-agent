@@ -1,5 +1,5 @@
 """
-rag/search.py - find the WHO guideline passages that best match a question.
+rag/search.py - find the WHO TB guideline passages that best match a question.
 
 Method: BM25, a classic keyword-ranking formula used by search engines.
   - A passage scores high when it contains the query's words, especially RARE words
@@ -55,7 +55,8 @@ def search(query, k=3):
         {
             "rank": r + 1,
             "score": round(float(scores[i]), 2),
-            "source": _data["source"],
+            "source": _chunks[i].get("source", _data.get("source", "WHO guideline")),
+            "source_short": _chunks[i].get("source_short", "WHO Module 2"),
             "section": _chunks[i]["section"],
             "pdf_page": _chunks[i]["pdf_page"],
             "text": _chunks[i]["text"],
@@ -69,5 +70,5 @@ if __name__ == "__main__":
     import sys
     q = " ".join(sys.argv[1:]) or "computer-aided detection chest radiography"
     for hit in search(q):
-        print(f"\n#{hit['rank']}  score {hit['score']}  |  {hit['section']}  |  PDF page {hit['pdf_page']}")
+        print(f"\n#{hit['rank']}  score {hit['score']}  |  {hit['source_short']}  |  {hit['section']}  |  PDF page {hit['pdf_page']}")
         print(hit["text"][:400], "...")

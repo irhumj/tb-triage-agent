@@ -3,7 +3,7 @@ mcp_server/server.py - exposes the frozen TB screening pipeline as MCP tools.
 
 Any MCP client (our own agent, Claude Desktop, the MCP Inspector) can call:
     screen_xray(image_path)        -> decision, calibrated probability, Grad-CAM, warning
-    search_guidelines(query, k)    -> passages from WHO TB screening guidance (after the index is built)
+    search_guidelines(query, k)    -> passages from the WHO TB guidelines in rag/ (after the index is built)
 
 The server never changes a decision: it only calls TBScreener.predict() from src/predict.py.
 
@@ -73,9 +73,9 @@ def screen_xray(image_path: str) -> dict:
 
 @server.tool()
 def search_guidelines(query: str, k: int = 3) -> list[dict]:
-    """Search WHO TB screening guidance. Returns up to k passages with section and page.
-
-    Only cite text that appears in the returned passages.
+    """Search the WHO consolidated TB guidelines in the index (screening, and any other modules added,
+    e.g. treatment). Returns up to k passages, each with source_short (e.g. 'WHO Module 2'), section
+    and pdf_page. Only cite text that appears in the returned passages.
     """
     try:
         from search import search          # rag/search.py, available once the index is built

@@ -1,0 +1,145 @@
+{
+  "name": "TB X-ray Triage -> Google Sheets + reviewer alert",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "TB X-ray triage (research prototype)",
+        "formDescription": "Upload a frontal chest X-ray (PNG/JPG). Demo only: use the public sample images, never real patient data.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "xray",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".png,.jpg,.jpeg",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "question",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1",
+      "name": "X-ray form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [0, 300],
+      "webhookId": "tb-triage-form"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:7860/api/triage",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "xray"
+            },
+            {
+              "name": "question",
+              "value": "={{ $json.question || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "a2",
+      "name": "Call triage API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "f1", "name": "timestamp", "value": "={{ $now.toISO() }}", "type": "string" },
+            { "id": "f2", "name": "file", "value": "={{ $json.screen.file }}", "type": "string" },
+            { "id": "f3", "name": "decision", "value": "={{ $json.screen.decision }}", "type": "string" },
+            { "id": "f4", "name": "tb_probability", "value": "={{ $json.screen.tb_probability }}", "type": "number" },
+            { "id": "f5", "name": "next_step", "value": "={{ $json.screen.next_step }}", "type": "string" },
+            { "id": "f6", "name": "llm_used", "value": "={{ $json.llm_used }}", "type": "boolean" },
+            { "id": "f7", "name": "answer", "value": "={{ ($json.answer || '').slice(0, 1000) }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a3",
+      "name": "Keep key fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "url", "value": "PASTE_YOUR_GOOGLE_SHEET_URL" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Sheet1" },
+        "columns": { "mappingMode": "autoMapInputData", "value": {} },
+        "options": {}
+      },
+      "id": "a4",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [720, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "TB unlikely",
+              "operator": { "type": "string", "operation": "notEquals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a5",
+      "name": "Needs a human?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 420]
+    },
+    {
+      "parameters": {
+        "sendTo": "PASTE_REVIEWER_EMAIL",
+        "subject": "={{ 'TB triage: ' + $json.decision + ' (' + $json.file + ')' }}",
+        "emailType": "text",
+        "message": "={{ 'Decision: ' + $json.decision + '\\nTB probability: ' + $json.tb_probability + '\\nNext step: ' + $json.next_step + '\\n\\nResearch prototype, not a diagnosis.' }}",
+        "options": {}
+      },
+      "id": "a6",
+      "name": "Alert reviewer (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [960, 400]
+    }
+  ],
+  "connections": {
+    "X-ray form": { "main": [[{ "node": "Call triage API", "type": "main", "index": 0 }]] },
+    "Call triage API": { "main": [[{ "node": "Keep key fields", "type": "main", "index": 0 }]] },
+    "Keep key fields": {
+      "main": [[
+        { "node": "Log to Google Sheets", "type": "main", "index": 0 },
+        { "node": "Needs a human?", "type": "main", "index": 0 }
+      ]]
+    },
+    "Needs a human?": { "main": [[{ "node": "Alert reviewer (Gmail)", "type": "main", "index": 0 }], []] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

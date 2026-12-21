@@ -1,0 +1,24 @@
+# Files NOT sent to the cloud / NOT copied into the container.
+# (Paths starting with / are relative to the project folder.)
+/.git
+/.gitignore
+/.venv/
+/venv/
+__pycache__/
+*.pyc
+.env
+*.zip
+/data/
+/samples/
+/eval/
+/n8n/
+/deploy/
+/results/gradcam/
+/results/agent_eval/
+/results/*.png
+/results/*_logits.csv
+/results/history.csv
+/rag/*.pdf
+*.ipynb
+# Kept on purpose: results/best_model.pt, results/decision_rule.json, results/final_results.csv,
+# rag/chunks.json, app/samples/ (the example X-rays on the page).
