@@ -12,6 +12,10 @@ BACKBONE = "cxr": DenseNet121 pre-trained on large chest X-ray datasets (torchxr
     ImageNet photos. Same architecture, same fine-tuning; only the starting weights and the input
     scaling (1 channel, -1024..1024, as that model expects) change.
 
+SAVE_MODEL = True (with MODE = "single"): also saves the trained model and the raw scores for
+    val / internal_test / shenzhen / montgomery to /kaggle/working/cv_results/final_model/ and zips it
+    as final_model.zip, so calibration and the decision rule can be refitted for the app.
+
 MODE = "kfold": k-fold (N_FOLDS) stratified cross-validation on TBX11K (all 8,399 labelled images).
     Each fold: train on 4/5 (15% of that kept aside for early stopping), test on the held-out 1/5.
     Every fold's model is ALSO tested on Shenzhen and Montgomery, so the external results get a
@@ -53,6 +57,7 @@ from torchvision import models
 MODE = "kfold"                     # "single", "kfold" or "lodo"
 BACKBONE = "imagenet"              # "imagenet" (as in experiment 1) or "cxr" (pre-trained on chest X-rays)
 USE_CLAHE = False                  # True = separate CLAHE experiment
+SAVE_MODEL = False                 # "single" mode only: save the model + all score files for the app
 LODO_TEST_SITES = ["shenzhen", "montgomery"]   # add "tbx11k" for the third fold
 N_FOLDS = 3                        # 3 folds to save GPU time (5 if time allows)
 MAX_EPOCHS = 6                     # original run peaked at epoch 6
@@ -269,6 +274,25 @@ def test_and_log(model, df, fold, test_name, rows):
     print(f"    -> {test_name:12s} AUROC {auc:.4f} (95% CI {lo:.3f}-{hi:.3f})  n={len(y)}")
 
 
+def save_final(model, sets):
+    """Model weights (torchvision DenseNet121 key names) + raw scores in the format results/ uses."""
+    import json, shutil
+    d = os.path.join(OUT, "final_model")
+    os.makedirs(d, exist_ok=True)
+    torch.save({k: v.detach().cpu() for k, v in model.state_dict().items()}, os.path.join(d, "best_model.pt"))
+    for name, df in sets.items():
+        s, y = predict(model, loader(df, False))
+        pd.DataFrame({"fname": df.fname.values, "dataset": df.dataset.values, "label": y.astype(int),
+                      "logit": s}).to_csv(os.path.join(d, f"{name}_logits.csv"), index=False)
+    info = {"backbone": BACKBONE, "input": "1ch_-1024_1024" if BACKBONE == "cxr" else "3ch_imagenet",
+            "pretrained_weights": "torchxrayvision densenet121-res224-all" if BACKBONE == "cxr" else "ImageNet",
+            "clahe": USE_CLAHE, "max_epochs": MAX_EPOCHS, "seed": SEED, "trained_on": "TBX11K original train split"}
+    with open(os.path.join(d, "model_info.json"), "w") as f:
+        json.dump(info, f, indent=2)
+    shutil.make_archive(os.path.join(OUT, "final_model"), "zip", d)
+    print(f"Saved model and scores to {d} and {d}.zip")
+
+
 def run():
     os.makedirs(OUT, exist_ok=True)
     print("Device:", DEVICE, "| mode:", MODE, "| backbone:", BACKBONE, "| CLAHE:", USE_CLAHE)
@@ -281,6 +305,9 @@ def run():
         for name, df in [("internal_test", te), ("shenzhen", sites["shenzhen"]),
                          ("montgomery", sites["montgomery"])]:
             test_and_log(model, df, "original_split", name, rows)
+        if SAVE_MODEL:
+            save_final(model, {"val": va, "internal_test": te, "shenzhen": sites["shenzhen"],
+                               "montgomery": sites["montgomery"]})
         del model; torch.cuda.empty_cache()
     elif MODE == "kfold":
         tbx = sites["tbx11k"]

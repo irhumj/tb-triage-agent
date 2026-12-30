@@ -1,0 +1,20 @@
+experiment,setting,backbone,train_on,test_set,images,TB,AUROC,CI_low,CI_high
+1,original single split,imagenet,TBX11K,internal_test,990,90,0.9996,,
+1,original single split,imagenet,TBX11K,shenzhen,662,336,0.557,0.51,0.60
+1,original single split,imagenet,TBX11K,montgomery,138,58,0.622,0.52,0.71
+2a,3-fold CV fold 1,imagenet,TBX11K,tbx11k_fold,2800,266,0.9945,0.9890,0.9984
+2a,3-fold CV fold 1,imagenet,TBX11K,shenzhen,662,336,0.4733,0.4314,0.5154
+2a,3-fold CV fold 1,imagenet,TBX11K,montgomery,138,58,0.5232,0.4238,0.6185
+2a,3-fold CV fold 2,imagenet,TBX11K,tbx11k_fold,2800,267,0.9973,0.9940,0.9993
+2a,3-fold CV fold 2,imagenet,TBX11K,shenzhen,662,336,0.5346,0.4904,0.5736
+2a,3-fold CV fold 2,imagenet,TBX11K,montgomery,138,58,0.6440,0.5502,0.7305
+2a,3-fold CV fold 3,imagenet,TBX11K,tbx11k_fold,2799,266,0.9901,0.9836,0.9950
+2a,3-fold CV fold 3,imagenet,TBX11K,shenzhen,662,336,0.6945,0.6527,0.7355
+2a,3-fold CV fold 3,imagenet,TBX11K,montgomery,138,58,0.6873,0.5944,0.7766
+2b,leave-one-hospital-out,imagenet,TBX11K+Montgomery,shenzhen,662,336,0.6227,0.5784,0.6629
+2b,leave-one-hospital-out,imagenet,TBX11K+Shenzhen,montgomery,138,58,0.5865,0.4883,0.6816
+2c,original single split,cxr,TBX11K,internal_test,990,90,0.9919,0.9862,0.9965
+2c,original single split,cxr,TBX11K,shenzhen,662,336,0.7539,0.7141,0.7890
+2c,original single split,cxr,TBX11K,montgomery,138,58,0.8291,0.7588,0.8859
+2d,leave-one-hospital-out,cxr,TBX11K+Montgomery,shenzhen,662,336,0.7651,0.7275,0.7987
+2d,leave-one-hospital-out,cxr,TBX11K+Shenzhen,montgomery,138,58,0.8289,0.7520,0.8908

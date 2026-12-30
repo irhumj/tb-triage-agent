@@ -28,7 +28,7 @@ from sklearn.metrics import roc_auc_score
 from calibrate import brier, ece, reliability_diagram, sigmoid
 from selective import decide
 
-RESULTS = "results"
+RESULTS = os.environ.get("TB_RESULTS", "results")   # set TB_RESULTS=results/cxr_model for the Experiment 2 model
 SITES = ["internal_test", "shenzhen", "montgomery"]
 N_BOOT, SEED = 1000, 42
 

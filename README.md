@@ -70,9 +70,29 @@ python agent/agent.py app/samples/tbx11k_tb.png --no-llm        # no API key nee
 python agent/agent.py --ask "Who should be screened for TB?"   # a TB question, no X-ray
 ```
 
+## Results
+The app runs the **Experiment 2 model** (DenseNet121 pre-trained on chest X-rays, fine-tuned on TBX11K).
+
+| AUROC | Internal (TBX11K) | Shenzhen | Montgomery |
+|---|---|---|---|
+| Experiment 1 model (ImageNet pre-training) | 0.9996 | 0.557 | 0.622 |
+| **Deployed model (chest X-ray pre-training)** | 0.992 | **0.754** | **0.829** |
+
+| Missed TB (sent to "TB unlikely") | Internal | Shenzhen | Montgomery |
+|---|---|---|---|
+| Experiment 1 model | 0/90 (0%) | 3/336 (0.9%) | 22/58 (38%) |
+| Deployed model | 2/90 (2.2%) | 16/336 (4.8%) | 19/58 (33%) |
+
+Shenzhen and Montgomery were never used for training or tuning. 3-fold cross-validation confirmed the
+internal result (0.994 ± 0.004). Calibration and the conformal thresholds of the deployed model were refitted
+on the TBX11K validation set (TB unlikely up to 3.7%, TB likely from 8.9%). Details:
+[results/experiment2/EXPERIMENT2.md](results/experiment2/EXPERIMENT2.md).
+
 ## Limitations (read before using)
-- Internal test AUROC was 0.99, but on two unseen hospital datasets (Shenzhen, Montgomery) it fell to
-  0.56 and 0.62, and the conformal guarantee did not hold. The model does not generalise to new hospitals.
+- On hospitals not seen in training the deployed model reaches AUROC 0.75 (Shenzhen) and 0.83 (Montgomery),
+  well below its internal 0.99. At Montgomery 33% of TB cases were still sent to "TB unlikely", so the 5%
+  missed-TB guarantee does not hold outside TBX11K-like images. At Shenzhen only 21% of healthy people
+  were cleared (many false alarms).
 - Results on images from other sources (phone photos, internet images) cannot be trusted.
 - Answers come only from the indexed WHO guideline (Module 2: screening); other topics are reported as not covered.
 - Not a medical device. Do not use it for diagnosis or treatment decisions.

@@ -199,13 +199,30 @@ with right:
             if gradcam_path and os.path.exists(gradcam_path):
                 os.remove(gradcam_path)                                    # and its heatmap
 
+# ---------------------------------------------------------------- about the model that is running
+MODEL_DIR = os.path.join(ROOT, "results", "cxr_model")
+if not os.path.exists(os.path.join(MODEL_DIR, "decision_rule.json")):
+    MODEL_DIR = os.path.join(ROOT, "results")              # same rule as mcp_server/server.py
+is_cxr = os.path.exists(os.path.join(MODEL_DIR, "model_info.json"))
 with st.expander("About this model and its validation"):
-    st.markdown(
-        "- **Screening model:** DenseNet121 fine-tuned on TBX11K, Platt-calibrated, with a conformal "
-        "three-way decision rule (TB unlikely / refer / TB likely, 5% error target per class).\n"
-        "- **Internal test AUROC 0.9996**, but on hospitals not seen in training **0.56 (Shenzhen) and "
-        "0.62 (Montgomery)**; at Montgomery 38% of TB cases were missed, so the 5% guarantee does not hold "
-        "outside TBX11K-like images.\n"
-        "- **The AI never makes the decision:** it calls the model and the WHO guideline search as tools "
-        "(MCP), explains with page citations, and code checks every citation.\n"
-        f"- LLM: {model_name(provider()) if llm_available() else 'not configured'}.")
+    lines = [("- **Screening model:** DenseNet121 pre-trained on **chest X-rays** (torchxrayvision), fine-tuned on "
+              "TBX11K (Experiment 2)" if is_cxr else
+              "- **Screening model:** DenseNet121 pre-trained on ImageNet, fine-tuned on TBX11K (Experiment 1)")
+             + ", Platt-calibrated, with a conformal three-way decision rule (TB unlikely / refer / TB likely, "
+               "5% error target per class)."]
+    try:
+        import pandas as pd
+        t = pd.read_csv(os.path.join(MODEL_DIR, "final_results.csv")).set_index("site")
+        lines.append(f"- **AUROC:** {t.loc['internal_test', 'AUROC']:.4f} on the TBX11K internal test set; on hospitals "
+                     f"not seen in training **{t.loc['shenzhen', 'AUROC']:.2f} (Shenzhen)** and "
+                     f"**{t.loc['montgomery', 'AUROC']:.2f} (Montgomery)**.")
+        lines.append(f"- **Missed TB cases** (sent to 'TB unlikely'): {100 * t.loc['internal_test', 'missed_TB_rate']:.0f}% "
+                     f"internally, {100 * t.loc['shenzhen', 'missed_TB_rate']:.0f}% at Shenzhen, "
+                     f"{100 * t.loc['montgomery', 'missed_TB_rate']:.0f}% at Montgomery. The 5% error target is only "
+                     "guaranteed for images like the calibration data (TBX11K).")
+    except Exception:
+        lines.append("- Validation results not found.")
+    lines.append("- **The AI never makes the decision:** it calls the model and the WHO guideline search as tools "
+                 "(MCP), explains with page citations, and code checks every citation.")
+    lines.append(f"- LLM: {model_name(provider()) if llm_available() else 'not configured'}.")
+    st.markdown("\n".join(lines))

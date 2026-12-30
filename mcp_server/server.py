@@ -37,6 +37,10 @@ server = MCPServer(
     ),
 )
 
+# The app uses the Experiment 2 model (chest X-ray pre-training) when its folder exists,
+# otherwise the Experiment 1 model in results/.
+_cxr_dir = os.path.join(ROOT, "results", "cxr_model")
+MODEL_DIR = _cxr_dir if os.path.exists(os.path.join(_cxr_dir, "decision_rule.json")) else os.path.join(ROOT, "results")
 _screener = None
 
 
@@ -44,7 +48,7 @@ def get_screener():
     """Load the model once, on the first call, then reuse it."""
     global _screener
     if _screener is None:
-        _screener = TBScreener(results_dir=os.path.join(ROOT, "results"))
+        _screener = TBScreener(results_dir=MODEL_DIR)
     return _screener
 
 

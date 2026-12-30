@@ -37,7 +37,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-RESULTS = "results"
+RESULTS = os.environ.get("TB_RESULTS", "results")   # set TB_RESULTS=results/cxr_model for the Experiment 2 model
 ALPHA_TB = 0.05     # max fraction of real TB cases we accept to clear wrongly
 ALPHA_NOT = 0.05    # max fraction of real non-TB cases we accept to exclude from "not TB"
 

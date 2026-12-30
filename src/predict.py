@@ -4,10 +4,16 @@ predict.py - score ONE chest X-ray with the frozen pipeline.
 This is the single place where "the model decides". The MCP server, the agent and the
 web app all call TBScreener.predict(); none of them recompute probabilities or thresholds.
 
-Frozen inputs (never changed after external testing):
-    results/best_model.pt        trained DenseNet121 weights
-    results/decision_rule.json   Platt a, b + conformal thresholds
-    results/final_results.csv    external-validation numbers, shown as a warning
+Frozen inputs (never changed after external testing), in one model folder:
+    best_model.pt        trained DenseNet121 weights
+    decision_rule.json   Platt a, b + conformal thresholds
+    final_results.csv    external-validation numbers, shown as a warning
+    model_info.json      (optional) {"backbone": "cxr"} for the chest X-ray pre-trained model
+                         (1 input channel, pixels scaled to -1024..1024); absent = ImageNet model
+
+Model folders:
+    results/             Experiment 1 model (ImageNet pre-training)
+    results/cxr_model/   Experiment 2 model (chest X-ray pre-training); used by the app when present
 
 Usage:
     python src/predict.py path/to/xray.png
@@ -74,7 +80,13 @@ class TBScreener:
         with open(os.path.join(results_dir, "decision_rule.json")) as f:
             self.rule = json.load(f)
 
+        info_path = os.path.join(results_dir, "model_info.json")
+        self.info = json.load(open(info_path)) if os.path.exists(info_path) else {"backbone": "imagenet"}
+        self.cxr = self.info.get("backbone") == "cxr"
+
         model = models.densenet121(weights=None)                 # architecture only, no download
+        if self.cxr:                                             # chest X-ray model: 1 input channel
+            model.features.conv0 = nn.Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False)
         model.classifier = nn.Linear(model.classifier.in_features, 1)
         state = torch.load(os.path.join(results_dir, "best_model.pt"), map_location=self.device)
         model.load_state_dict(state)
@@ -86,6 +98,8 @@ class TBScreener:
         if img.std() < 1e-3:
             raise ValueError("Image is blank or unreadable.")
         x = torch.from_numpy(img)[None]
+        if self.cxr:
+            return img, x * 2048 - 1024                          # same input scaling as in training
         return img, normalize(x.repeat(3, 1, 1))
 
     def _gradcam(self, x):
@@ -124,9 +138,13 @@ class TBScreener:
             "decision": decision,
             "tb_probability": round(p, 4),
             "raw_logit": round(z, 3),
+            # Effective decision boundaries. If the two conformal thresholds overlap (both classes
+            # plausible in between, as for the chest X-ray model), "refer" lies between them either way.
             "thresholds": {
-                "tb_unlikely_if_p_at_most": round(self.rule["not_in_set_if_p_at_most"], 4),
-                "tb_likely_if_p_at_least": round(self.rule["tb_in_set_if_p_at_least"], 4),
+                "tb_unlikely_if_p_at_most": round(min(self.rule["not_in_set_if_p_at_most"],
+                                                      self.rule["tb_in_set_if_p_at_least"]), 4),
+                "tb_likely_if_p_at_least": round(max(self.rule["not_in_set_if_p_at_most"],
+                                                     self.rule["tb_in_set_if_p_at_least"]), 4),
             },
             "next_step": NEXT_STEP[decision],
             "gradcam_png": gradcam_path,

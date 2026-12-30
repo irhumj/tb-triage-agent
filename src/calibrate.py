@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-RESULTS = "results"
+RESULTS = os.environ.get("TB_RESULTS", "results")   # set TB_RESULTS=results/cxr_model for the Experiment 2 model
 
 
 def sigmoid(z):

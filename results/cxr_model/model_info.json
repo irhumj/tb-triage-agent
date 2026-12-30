@@ -1,0 +1,9 @@
+{
+  "backbone": "cxr",
+  "input": "1ch_-1024_1024",
+  "pretrained_weights": "torchxrayvision densenet121-res224-all",
+  "clahe": false,
+  "max_epochs": 6,
+  "seed": 42,
+  "trained_on": "TBX11K original train split"
+}
