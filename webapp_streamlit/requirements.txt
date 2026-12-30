@@ -1,0 +1,12 @@
+# Packages for the Streamlit app (Streamlit Community Cloud reads this file).
+# CPU-only PyTorch: much smaller than the default GPU build.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+streamlit
+opencv-python-headless
+numpy
+pandas
+mcp>=2
+rank-bm25
+openai

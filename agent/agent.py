@@ -39,6 +39,9 @@ from mcp.client.stdio import stdio_client
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SERVER = os.path.join(ROOT, "mcp_server", "server.py")
 MAX_STEPS = 6
+MAX_SEARCHES = 3        # search_guidelines calls per request (keeps the request under Groq's free-tier size limit)
+MAX_K = 3               # passages per search
+LLM_FIELDS = ("source_short", "section", "pdf_page", "text")   # what the LLM needs to see from a passage
 GROQ_URL = "https://api.groq.com/openai/v1"
 DEFAULT_MODELS = {"groq": "llama-3.3-70b-versatile", "gemini": "gemini-3.5-flash"}
 DEFAULT_QUESTION = "Screen this chest X-ray for TB and explain the result."
@@ -126,14 +129,37 @@ class Run:
 
     def __init__(self, session):
         self.session, self.screen, self.passages, self.trace = session, None, [], []
+        self.searches, self.seen = 0, set()
 
     async def call(self, name, args, step, by=None):
+        args = dict(args or {})
+        if name == "search_guidelines":
+            if self.searches >= MAX_SEARCHES:          # stop the LLM from piling up passages
+                self.trace.append({"step": step, "tool": name, "args": args, "skipped": "search limit"})
+                return {"note": f"Search limit reached ({MAX_SEARCHES} searches). "
+                                "Answer now, using only the passages you already received."}
+            self.searches += 1
+            try:
+                args["k"] = max(1, min(int(args.get("k", MAX_K)), MAX_K))
+            except (TypeError, ValueError):
+                args["k"] = MAX_K
         result = tool_result_json(await self.session.call_tool(name, args))
         self.trace.append({"step": step, "tool": name, "args": args, **({"by": by} if by else {})})
         if name == "screen_xray" and isinstance(result, dict) and "decision" in result:
             self.screen = result
         if name == "search_guidelines" and isinstance(result, list):
-            self.passages += [h for h in result if isinstance(h, dict) and "pdf_page" in h]
+            new = []
+            for h in result:
+                if not (isinstance(h, dict) and "pdf_page" in h):
+                    continue
+                key = (h.get("module"), h["pdf_page"], (h.get("text") or "")[:80])
+                if key not in self.seen:               # the same passage is sent to the LLM only once
+                    self.seen.add(key)
+                    self.passages.append(h)
+                    new.append(h)
+            if not new:
+                return {"note": "No new passages: these were already returned. Answer from what you have."}
+            return [{f: h[f] for f in LLM_FIELDS if f in h} for h in new]
         return result
 
 
